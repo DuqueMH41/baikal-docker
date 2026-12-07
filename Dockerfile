@@ -12,7 +12,7 @@ RUN echo "ServerName localhost" >> /etc/apache2/apache2.conf
 
 WORKDIR /var/www
 
-ENV BAIKAL_VERSION=
+ENV BAIKAL_VERSION=0.13.1
 
 RUN curl -fL https://github.com/sabre-io/Baikal/releases/download/${BAIKAL_VERSION}/baikal-${BAIKAL_VERSION}.zip -o baikal.zip \
     && unzip baikal.zip \
