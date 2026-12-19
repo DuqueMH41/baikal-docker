@@ -17,26 +17,40 @@ jobs:
       - name: Get latest Baikal version
         id: latest
         run: |
-          VERSION=$(curl -s https://api.github.com/repos/sabre-io/Baikal/releases/latest | grep tag_name | cut -d '"' -f 4)
+          RAW_TAG=$(curl -fsSL https://api.github.com/repos/sabre-io/Baikal/releases/latest | grep -m1 '"tag_name"' | cut -d '"' -f 4)
+          VERSION="${RAW_TAG#v}"
           echo "Latest version: $VERSION"
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Get current version
         id: current
         run: |
-          VERSION=$(grep '^ENV BAIKAL_VERSION=' Dockerfile | cut -d '=' -f2)
+          VERSION=$(grep -m1 '^ENV BAIKAL_VERSION=' Dockerfile | cut -d '=' -f2)
           echo "Current version: $VERSION"
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Update Dockerfile if needed
-        if: steps.latest.outputs.version != steps.current.outputs.version
+        id: changed
         run: |
-          sed -i "s/^ENV BAIKAL_VERSION=.*/ENV BAIKAL_VERSION=${{ steps.latest.outputs.version }}/" Dockerfile
+          if [ "${{ steps.latest.outputs.version }}" != "${{ steps.current.outputs.version }}" ]; then
+            sed -i "s/^ENV BAIKAL_VERSION=.*/ENV BAIKAL_VERSION=${{ steps.latest.outputs.version }}/" Dockerfile
+            echo "updated=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "updated=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Commit and push update
-        if: steps.latest.outputs.version != steps.current.outputs.version
+        if: steps.changed.outputs.updated == 'true'
         run: |
           git config user.name "github-actions"
           git config user.email "actions@github.com"
-          git commit -am "Auto update Baikal to ${{ steps.latest.outputs.version }}"
+          git add Dockerfile
+          git commit -m "Auto update Baikal to ${{ steps.latest.outputs.version }}"
           git push
+
+      - name: Trigger Docker build workflow
+        if: steps.changed.outputs.updated == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+        run: |
+          gh workflow run docker.yml --ref main
