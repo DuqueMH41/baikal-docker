@@ -7,7 +7,7 @@ Self-hosted Baikal (CalDAV/CardDAV) with Docker.
 
 ## Features
 
-* Baikal 0.12.0
+* Baikal 0.13.1
 * PHP 8.4
 * SQLite database
 * Data stored in `data/`
