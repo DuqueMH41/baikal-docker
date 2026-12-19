@@ -5,6 +5,7 @@ on:
     branches: [ "main" ]
     paths:
       - Dockerfile
+      - entrypoint.sh
   workflow_dispatch:
 
 jobs:
@@ -19,12 +20,24 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
+      - name: Read Baikal version
+        id: version
+        run: |
+          VERSION=$(grep -m1 '^ENV BAIKAL_VERSION=' Dockerfile | cut -d '=' -f2)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
       - name: Login to GHCR
-        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and push
         uses: docker/build-push-action@v6
         with:
           context: .
           push: true
-          tags: ghcr.io/duquemh41/baikal:latest
+          tags: |
+            ghcr.io/duquemh41/baikal:latest
+            ghcr.io/duquemh41/baikal:${{ steps.version.outputs.version }}
